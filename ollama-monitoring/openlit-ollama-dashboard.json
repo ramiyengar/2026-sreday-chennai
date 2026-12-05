@@ -1,0 +1,165 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "description": "",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "__requires": [
+    { "type": "grafana", "id": "grafana", "name": "Grafana", "version": "10.0.0" },
+    { "type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0" },
+    { "type": "panel", "id": "stat", "name": "Stat", "version": "" },
+    { "type": "panel", "id": "timeseries", "name": "Time series", "version": "" }
+  ],
+  "title": "Ollama LLM Observability (OpenLIT)",
+  "uid": "openlit-ollama-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total LLM Requests",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "sum(openlit_gen_ai_total_requests_total) or sum(openlit_gen_ai_client_operation_duration_seconds_count)",
+          "legendFormat": "Requests",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" } } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Total Tokens Used",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "sum(openlit_gen_ai_usage_total_tokens_total) or sum(openlit_gen_ai_client_token_usage_tokens_sum)",
+          "legendFormat": "Tokens",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" } } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Avg Request Latency",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "sum(rate(openlit_gen_ai_client_operation_duration_seconds_sum[5m])) / sum(rate(openlit_gen_ai_client_operation_duration_seconds_count[5m]))",
+          "legendFormat": "Avg Latency",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s", "color": { "mode": "thresholds" } } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "GPU Utilization",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "avg(openlit_gpu_utilization)",
+          "legendFormat": "GPU %",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Token Usage Over Time (Input vs Output)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "sum by (gen_ai_token_type, gen_ai_request_model) (increase(openlit_gen_ai_client_token_usage_tokens_sum[1m]))",
+          "legendFormat": "{{gen_ai_request_model}} - {{gen_ai_token_type}}",
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (gen_ai_request_model) (increase(openlit_gen_ai_usage_input_tokens_total[1m]))",
+          "legendFormat": "{{gen_ai_request_model}} - input",
+          "refId": "B"
+        },
+        {
+          "expr": "sum by (gen_ai_request_model) (increase(openlit_gen_ai_usage_output_tokens_total[1m]))",
+          "legendFormat": "{{gen_ai_request_model}} - output",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Request Latency (p50 & p95)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by (le, gen_ai_request_model) (rate(openlit_gen_ai_client_operation_duration_seconds_bucket[5m])))",
+          "legendFormat": "p50 - {{gen_ai_request_model}}",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, gen_ai_request_model) (rate(openlit_gen_ai_client_operation_duration_seconds_bucket[5m])))",
+          "legendFormat": "p95 - {{gen_ai_request_model}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Requests Rate by Model",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "sum by (gen_ai_request_model) (rate(openlit_gen_ai_total_requests_total[1m])) or sum by (gen_ai_request_model) (rate(openlit_gen_ai_client_operation_duration_seconds_count[1m]))",
+          "legendFormat": "{{gen_ai_request_model}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "GPU Memory & Temperature",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "targets": [
+        {
+          "expr": "openlit_gpu_memory_used",
+          "legendFormat": "VRAM Used ({{gpu_name}})",
+          "refId": "A"
+        },
+        {
+          "expr": "openlit_gpu_temperature",
+          "legendFormat": "Temp °C ({{gpu_name}})",
+          "refId": "B"
+        }
+      ]
+    }
+  ]
+}
